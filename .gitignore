@@ -341,9 +341,3 @@ $RECYCLE.BIN/
 
 # End of https://www.toptal.com/developers/gitignore/api/python,jetbrains+all,visualstudiocode,windows,macos
 /.cache.sqlite
-
-# Local station exports are imported into the development InfluxDB, not committed.
-/backend/test-data/*.json.gz
-/test-data/weatherstation-2026-10-24_2026-11-23-raw.json
-/backend/test-data/*.json
-/backend/test-data/archive-download-parts/

@@ -1,8 +1,7 @@
 import os
 import influxdb_client
 
-INFLUXDB_ORG = os.getenv("INFLUXDB_ORG", "FogCast")
-INFLUXDB_BUCKET = os.getenv("INFLUXDB_BUCKET", "WeatherData")
+INFLUXDB_ORG = "FogCast"
 INFLUXDB_TOKEN = os.getenv("INFLUXDB_TOKEN")
 INFLUXDB_URL = os.getenv("INFLUXDB_URL")
 
@@ -14,9 +13,6 @@ if not INFLUXDB_URL:
 API_KEY = os.getenv("API_KEY")
 if not API_KEY:
     raise ValueError("API_KEY environment variable is not set")
-
-# Local compose uses /api to match the frontend; server proxy keeps the default root paths.
-API_PREFIX = os.getenv("FOGCAST_API_PREFIX", "").strip()
 
 influx_client = influxdb_client.InfluxDBClient(
     url=INFLUXDB_URL,
