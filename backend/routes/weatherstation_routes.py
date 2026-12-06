@@ -3,12 +3,27 @@ from flask import Blueprint, jsonify, request
 import pytz
 import logging
 
-from services.raspi_station import save_station_data_to_influxdb, get_station_data_from_influxdb
+from services.raspi_station import save_station_data_to_influxdb, get_station_data_from_influxdb, get_station_window
 from services.raspi_backup import write_raspi_backup
 from services.auth import require_api_key
 from config import influx_client, INFLUXDB_ORG
 
 weatherstation_bp = Blueprint('weatherstation', __name__)
+MAX_WEATHERSTATION_BINS = 1000
+
+
+def _requested_bin_count():
+    """Validate optional chart aggregation; omitted parameter keeps legacy raw data."""
+    value = request.args.get('bins')
+    if value is None:
+        return None
+    try:
+        bins = int(value)
+    except ValueError:
+        raise ValueError(f"bins must be an integer from 1 to {MAX_WEATHERSTATION_BINS}")
+    if not 1 <= bins <= MAX_WEATHERSTATION_BINS:
+        raise ValueError(f"bins must be from 1 to {MAX_WEATHERSTATION_BINS}")
+    return bins
 
 
 @weatherstation_bp.route('/weatherstation', methods=['POST'])
@@ -49,8 +64,13 @@ def get_station_data():
         return jsonify({"error": "stop must be in the format format YYYY-MM-DDTHH:MM:SSZ"}), 400
 
     try:
-        data = get_station_data_from_influxdb(start, stop)
+        bins = _requested_bin_count()
+        if start >= stop:
+            return jsonify({"error": "start must be before stop"}), 400
+        data = get_station_data_from_influxdb(start, stop, bins)
         return jsonify(data)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     except Exception as e:
         logging.exception(
             "Error occurred while retrieving station data from InfluxDB:", exc_info=e)
@@ -161,11 +181,23 @@ def get_fallback_data():
         return jsonify({"error": "stop must be in the format YYYY-MM-DDTHH:MM:SSZ"}), 400
 
     try:
+        bins = _requested_bin_count()
+        if start >= stop:
+            return jsonify({"error": "start must be before stop"}), 400
         # Get all station data and filter for fallback entries
         from influxdb_client import InfluxDBClient
         from config import influx_client, INFLUXDB_ORG
 
         query_api = influx_client.query_api()
+
+        window_step = ""
+        if bins is not None:
+            window_seconds, offset_seconds = get_station_window(start, stop, bins)
+            # Average forecast sensor fields into the same bins as measured values.
+            window_step = f'''
+          |> filter(fn: (r) => r["_field"] == "temperature" or r["_field"] == "humidity" or r["_field"] == "water_temperature")
+          |> aggregateWindow(every: {window_seconds}s, offset: {offset_seconds}s, fn: mean, createEmpty: false)
+            '''
 
         # Flux query to get only fallback data (is_fallback=true)
         query = f'''
@@ -173,6 +205,7 @@ def get_fallback_data():
           |> range(start: {start.isoformat()}, stop: {stop.isoformat()})
           |> filter(fn: (r) => r["_measurement"] == "weather_station")
           |> filter(fn: (r) => r["is_fallback"] == "true")
+          {window_step}
           |> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
           |> sort(columns: ["_time"])
           |> drop(columns: ["_start", "_stop", "_measurement"])
@@ -191,6 +224,8 @@ def get_fallback_data():
                 data.append(row)
 
         return jsonify(data)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     except Exception as e:
         logging.exception(
             "Error occurred while retrieving fallback data from InfluxDB:", exc_info=e)

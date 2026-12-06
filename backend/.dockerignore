@@ -1,0 +1,8 @@
+# Keep private local exports and importer scripts out of every backend image.
+test-data/
+scripts/import_station_snapshot.py
+Dockerfile.local-test
+services/test_station_data.py
+__pycache__/
+*.py[cod]
+.env*

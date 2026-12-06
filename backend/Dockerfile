@@ -1,4 +1,4 @@
-FROM python:3.12.7-slim-bullseye
+FROM python:3.12-slim-bookworm
 
 # upgrade pip
 RUN pip install --upgrade pip
@@ -25,7 +25,6 @@ RUN python -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 RUN export BACKEND_APP=app.py
 RUN pip install --no-cache-dir --force-reinstall -r requirements.txt
-RUN pip install polars-lts-cpu --force-reinstall
 
 # copy all the files to the container
 COPY --chown=nonroot:nonroot . .
