@@ -44,11 +44,6 @@ def get_model_benchmarking():
         return jsonify({"error": str(e)}), 500
 
 
-@app.route('/cronjob/status', methods=['GET'])
-def cronjob_status():
-    return jsonify({"status": "success"})
-
-
 @app.route('/health-check', methods=['GET'])
 def health_check():
     return "success"
