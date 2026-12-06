@@ -57,39 +57,6 @@ Refer to `backend/requirements.txt` for the Python dependencies.
 
 Production credentials must not be committed to the repository.
 
-### Local development with InfluxDB and real station data
-
-`compose.local.yaml` runs the normal backend image against a local InfluxDB 2
-container. It uses local-only credentials and a `/api` prefix for the frontend;
-production defaults remain unchanged. The compressed export is mounted only
-into the one-off importer and excluded from backend images by
-`backend/.dockerignore`.
-
-Start the local database and API from the repository root:
-
-```bash
-docker compose -f compose.local.yaml up -d --build influxdb backend
-```
-
-Import the local station snapshot once into the local `WeatherData` bucket:
-
-```bash
-docker compose -f compose.local.yaml --profile seed run --rm station-data-importer
-```
-
-In `Visualization/.env.local`, set:
-
-```env
-VITE_BACKEND_BASE_URL=http://127.0.0.1:8000
-```
-
-Restart Vite after changing the value, then open `http://localhost:5173/station`
-(or the port Vite prints). The API uses the same InfluxDB query and Flux
-aggregation code as the server. The snapshot covers 24 Jul 2025–18 Nov 2026
-(577,550 records); future dates beyond its last measurement are empty. Data and
-local InfluxDB volumes are not included in a production image or deployment.
-See `backend/test-data/README.md` for the export details.
-
 ## Data Flow
 
 ```text
