@@ -1,4 +1,4 @@
-FROM python:3.12.7-slim-bullseye
+FROM python:3.12.7-slim-bookworm
 
 # upgrade pip
 RUN pip install --upgrade pip
