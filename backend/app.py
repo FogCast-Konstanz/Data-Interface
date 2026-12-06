@@ -1,22 +1,24 @@
 import logging
 
-import requests
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
-from services.benchmarking.influx import get_latest_benchmark
+from routes.weatherstation_routes import weatherstation_bp
+from config import API_PREFIX
+
 from routes.models_routes import models_bp
 from routes.forecasts_routes import forecasts_bp
-from routes.weatherstation_routes import weatherstation_bp
 from routes.actual_routes import actual_bp
+from services.benchmarking.influx import get_latest_benchmark
+import requests
 
 app = Flask(__name__)
 CORS(app)
 
-app.register_blueprint(models_bp)
-app.register_blueprint(forecasts_bp)
-app.register_blueprint(weatherstation_bp)
-app.register_blueprint(actual_bp)
+app.register_blueprint(models_bp, url_prefix=API_PREFIX or None)
+app.register_blueprint(forecasts_bp, url_prefix=API_PREFIX or None)
+app.register_blueprint(weatherstation_bp, url_prefix=API_PREFIX or None)
+app.register_blueprint(actual_bp, url_prefix=API_PREFIX or None)
 
 
 @app.route('/dwd-proxy', methods=['GET'])
@@ -38,8 +40,13 @@ def get_model_benchmarking():
         return jsonify(get_latest_benchmark().to_dict(orient='records'))
     except BaseException as e:
         logging.exception(
-            f"Error occurred while fetching model benchmarking scores:", exc_info=e)
+            "Error occurred while fetching model benchmarking scores:", exc_info=e)
         return jsonify({"error": str(e)}), 500
+
+
+@app.route('/cronjob/status', methods=['GET'])
+def cronjob_status():
+    return jsonify({"status": "success"})
 
 
 @app.route('/health-check', methods=['GET'])

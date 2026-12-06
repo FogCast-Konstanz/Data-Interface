@@ -1,0 +1,66 @@
+name: fogcast-data-interface
+
+services:
+  influxdb:
+    image: influxdb:2.7
+    container_name: fogcast-local-influxdb
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: fogcast-local
+      DOCKER_INFLUXDB_INIT_PASSWORD: local-dev-password-only
+      DOCKER_INFLUXDB_INIT_ORG: FogCast
+      DOCKER_INFLUXDB_INIT_BUCKET: WeatherData
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: local-dev-token-not-for-server
+    ports:
+      - "127.0.0.1:8086:8086"
+    volumes:
+      - fogcast_local_influxdb_data:/var/lib/influxdb2
+      - fogcast_local_influxdb_config:/etc/influxdb2
+    healthcheck:
+      test: ["CMD", "influx", "ping", "--host", "http://localhost:8086"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    image: fogcast-local-api
+    container_name: fogcast-local-api
+    environment:
+      INFLUXDB_URL: http://influxdb:8086
+      INFLUXDB_ORG: FogCast
+      INFLUXDB_BUCKET: WeatherData
+      INFLUXDB_TOKEN: local-dev-token-not-for-server
+      API_KEY: local-dev-api-key-not-for-server
+      FOGCAST_API_PREFIX: /api
+      RASPI_BACKUP_ENABLED: "false"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health-check', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  station-data-importer:
+    image: fogcast-local-api
+    profiles: ["seed"]
+    environment:
+      INFLUXDB_URL: http://influxdb:8086
+      INFLUXDB_ORG: FogCast
+      INFLUXDB_BUCKET: WeatherData
+      INFLUXDB_TOKEN: local-dev-token-not-for-server
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    volumes:
+      - ./backend/scripts/import_station_snapshot.py:/seed/import_station_snapshot.py:ro
+      - ./backend/test-data/weatherstation-2025-07-24_2026-11-23-raw.json.gz:/seed/weatherstation.json.gz:ro
+    command: ["python", "/seed/import_station_snapshot.py", "/seed/weatherstation.json.gz"]
+
+volumes:
+  fogcast_local_influxdb_data:
+  fogcast_local_influxdb_config:
